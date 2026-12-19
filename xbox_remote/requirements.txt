@@ -1,0 +1,7 @@
+numpy
+opencv-python
+pywin32
+dxcam          # fast DXGI capture; mss is used if it is missing
+mss
+XInput-Python  # reads the controller plugged into the PC
+vgamepad       # virtual Xbox 360 pad (installs the ViGEmBus driver); pad_test.py only
