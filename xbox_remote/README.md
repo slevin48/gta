@@ -69,6 +69,13 @@ unplug the real controller: Remote Play may listen only to the first pad.
 ![Second session review](../img/slides/slide06_1.png)
 *Second session: 508 frames with no gaps, trimmed to 487 after cutting the pause menu. This led to pausing on Start.*
 
+![Start-button pause test: frames around each resume](../img/slides/start_pause_test.jpg)
+*Start-button pause tested in the game (499 frames, 3 segments). No menu frames were recorded, but the
+frames right after each resume were bad. Top row, resuming with Start: the menu blur takes about 0.8 s to
+fade out (frames 126 onwards, segment 1). Middle row, resuming after switching back from the terminal: the
+first frame is still the terminal (260), then the Xbox app's "click to continue" overlay (261). Bottom row:
+the first and last frames, all clean. This led to skipping the first second after every resume.*
+
 ### GTA VI settings
 
 ![Control scheme, land/water vehicles](../img/slides/slide08_1.png)
