@@ -4,16 +4,19 @@ Play GTA through Remote Play (Xbox app or xbox.com/play in Edge/Chrome) with the
 controller plugged into this PC. Every tick this grabs the Remote Play window and
 reads the controller, so each frame gets the steering/throttle/brake you were applying.
 
-  python record.py                         # window title contains "Xbox", 20 fps
+  python record.py                         # window title contains "Xbox", 15 fps
   python record.py --title "Cloud Gaming" --fps 30 --size 320x180
   python record.py --legacy                # old format: 160x120 gray + 9-class one-hot
 
 F9 pauses/resumes, F10 stops. Output, in --out/<session>/:
-  chunk-0001.npz   frames (N,H,W,3) uint8 BGR, controls (N,7) float32 [lx ly rx ry lt rt buttons], t (N,)
-  log.csv          one row per frame: t, chunk, index, the 7 controls
+  chunk-0001.npz   frames (N,H,W,3) uint8 BGR, controls (N,7) float32 [lx ly rx ry lt rt buttons],
+                   t (N,), segment (N,) int: +1 after every pause, so frames of different
+                   segments are not consecutive even when they sit next to each other
+  log.csv          one row per frame: t, chunk, index, segment, the 7 controls
+  meta.json        camera, window, size, fps, capture; frame and segment counts at the end
   (--legacy) training_data-1.npy ...  object array of [img, onehot], readable by 2_balance_data
 """
-import argparse, csv, os, sys, threading, time, datetime
+import argparse, csv, json, os, sys, threading, time, datetime
 import numpy as np
 import cv2
 import win32api
@@ -29,7 +32,7 @@ def pressed(vk):
     return win32api.GetAsyncKeyState(vk) & 1   # pressed since last call
 
 
-def save(path, legacy, frames, ctrls, ts, onehots):
+def save(path, legacy, frames, ctrls, ts, segs, onehots):
     if legacy:
         data = np.empty(len(frames), dtype=object)
         for i, (f, o) in enumerate(zip(frames, onehots)):
@@ -37,8 +40,14 @@ def save(path, legacy, frames, ctrls, ts, onehots):
         np.save(path, data, allow_pickle=True)
     else:
         np.savez_compressed(path, frames=np.stack(frames),
-                            controls=np.asarray(ctrls, np.float32), t=np.asarray(ts))
+                            controls=np.asarray(ctrls, np.float32), t=np.asarray(ts),
+                            segment=np.asarray(segs, np.int32))
     print("saved", path, len(frames))
+
+
+def top(h):
+    """Root owner window, so a child or popup of the game window counts as the game."""
+    return win32gui.GetAncestor(h, 3) or h   # GA_ROOTOWNER
 
 
 def main():
@@ -46,12 +55,16 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--title", default="Xbox", help="part of the Remote Play window title")
     ap.add_argument("--region", help="l,t,r,b in screen pixels instead of --title")
-    ap.add_argument("--fps", type=float, default=20)
+    ap.add_argument("--fps", type=float, default=15,
+                    help="mss reaches about 15 fps on a 1920x1080 window; more in a smaller one")
     ap.add_argument("--size", default="320x180", help="saved frame size WxH")
     ap.add_argument("--chunk", type=int, default=500)
     ap.add_argument("--out", default="training_data")
     ap.add_argument("--legacy", action="store_true")
     ap.add_argument("--capture", default="mss", choices=["mss", "dxcam"])
+    ap.add_argument("--camera", default="third-person near",
+                    help="GTA driving camera, saved in meta.json; keep it the same across sessions")
+    ap.add_argument("--note", default="", help="free text for meta.json: vehicle, weather, route...")
     a = ap.parse_args()
 
     if a.region:
@@ -63,16 +76,25 @@ def main():
     session = os.path.join(a.out, datetime.datetime.now().strftime("xbox_%Y-%m-%d_%H%M%S"))
     os.makedirs(session, exist_ok=True)
     print(f"window '{title}' {region}, capture {grab.kind}, pad {pad}, -> {session}")
+    meta = {"start": datetime.datetime.now().isoformat(timespec="seconds"), "window": title,
+            "region": list(region), "size": [W, H], "fps": a.fps, "capture": grab.kind,
+            "camera": a.camera, "note": a.note, "legacy": a.legacy}
+
+    def write_meta():
+        with open(os.path.join(session, "meta.json"), "w", encoding="utf-8") as fh:
+            json.dump(meta, fh, indent=2, ensure_ascii=False)
+    write_meta()
     print("F9 pause/resume, F10 stop. Recording pauses by itself while the game window"
           " is not in front. Starting in 3 s.")
     time.sleep(3)
 
     log = open(os.path.join(session, "log.csv"), "w", newline="")
     w = csv.writer(log)
-    w.writerow(["t", "chunk", "index"] + FIELDS)
-    frames, ctrls, ts, hots, n, paused = [], [], [], [], 1, False
-    period, nxt, t0, count = 1 / a.fps, time.perf_counter(), time.perf_counter(), 0
-    away = False
+    w.writerow(["t", "chunk", "index", "segment"] + FIELDS)
+    frames, ctrls, ts, segs, hots, n, paused = [], [], [], [], [], 1, False
+    period, nxt, count = 1 / a.fps, time.perf_counter(), 0
+    away, seg, was_on = False, 0, False
+    active, last = 0.0, time.perf_counter()   # time spent recording, for the fps readout
     pressed(VK_F9), pressed(VK_F10)
     while True:
         if pressed(VK_F10):
@@ -80,10 +102,18 @@ def main():
         if pressed(VK_F9):
             paused = not paused
             print("paused" if paused else "recording")
-        if hwnd is not None and (win32gui.GetForegroundWindow() != hwnd) != away:
+        if hwnd is not None and (top(win32gui.GetForegroundWindow()) != top(hwnd)) != away:
             away = not away
             print("game window not in front: paused" if away else "game window back: recording")
-        if not paused and not away:
+        on = not paused and not away
+        now = time.perf_counter()
+        if was_on:
+            active += now - last
+        last = now
+        if on and not was_on and count:
+            seg += 1                     # resuming after a pause: a new segment
+        was_on = on
+        if on:
             f = grab.grab()
             c = read(pad)
             if f is not None:
@@ -92,16 +122,17 @@ def main():
                     img = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
                 t = time.time()
                 row = [c[k] for k in FIELDS]
-                frames.append(img); ctrls.append(row); ts.append(t); hots.append(to_onehot(c))
-                w.writerow([f"{t:.3f}", n, len(frames) - 1] + [f"{v:.4f}" for v in row])
+                frames.append(img); ctrls.append(row); ts.append(t); segs.append(seg)
+                hots.append(to_onehot(c))
+                w.writerow([f"{t:.3f}", n, len(frames) - 1, seg] + [f"{v:.4f}" for v in row])
                 count += 1
                 if len(frames) == a.chunk:
                     name = f"training_data-{n}.npy" if a.legacy else f"chunk-{n:04d}.npz"
                     threading.Thread(target=save, args=(os.path.join(session, name), a.legacy,
-                                     frames, ctrls, ts, hots)).start()
-                    frames, ctrls, ts, hots, n = [], [], [], [], n + 1
+                                     frames, ctrls, ts, segs, hots)).start()
+                    frames, ctrls, ts, segs, hots, n = [], [], [], [], [], n + 1
                 if count % 100 == 0:
-                    print(f"{count} frames, {count / (time.perf_counter() - t0):.1f} fps, "
+                    print(f"{count} frames, {count / max(active, 1e-6):.1f} fps, "
                           f"steer {c['lx']:+.2f} gas {c['rt']:.2f} brake {c['lt']:.2f}")
         nxt += period
         time.sleep(max(0, nxt - time.perf_counter()))
@@ -109,8 +140,12 @@ def main():
             nxt = time.perf_counter()   # fell behind: don't try to catch up
     if frames:
         name = f"training_data-{n}.npy" if a.legacy else f"chunk-{n:04d}.npz"
-        save(os.path.join(session, name), a.legacy, frames, ctrls, ts, hots)
+        save(os.path.join(session, name), a.legacy, frames, ctrls, ts, segs, hots)
     log.close()
+    meta.update(end=datetime.datetime.now().isoformat(timespec="seconds"), frames=count,
+                segments=seg + 1 if count else 0, recorded_s=round(active, 1),
+                measured_fps=round(count / max(active, 1e-6), 1))
+    write_meta()
     print("done:", count, "frames in", session)
 
 
