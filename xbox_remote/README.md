@@ -25,7 +25,11 @@ python record.py --title "Cloud Gaming" --fps 30
 python record.py --legacy        # 160x120 gray + 9-class ZQSD one-hot, like 1_collect_data
 ```
 
-F9 pauses and resumes, F10 stops. Each session goes into `training_data/xbox_<date>/`:
+F9 pauses and resumes, F10 stops. Recording also pauses by itself whenever the Remote Play
+window is not in front (alt-tab, terminal), so the frames are always the game. If the full-screen
+Xbox app is not found by title, the recorder waits for you to click into it. Capture uses mss
+(about 15 fps at 1920x1080, more in a smaller window); `--capture dxcam` is faster but hung on
+startup on our PC. Each session goes into `training_data/xbox_<date>/`:
 `chunk-0001.npz` (frames, controls `[lx ly rx ry lt rt buttons]`, timestamps) and `log.csv`
 (one row per frame). With `--legacy` the chunks are `training_data-N.npy`, which
 `2_balance_data/balance_data.py` and the old training scripts read unchanged.

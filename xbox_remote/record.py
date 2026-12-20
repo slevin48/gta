@@ -13,10 +13,11 @@ F9 pauses/resumes, F10 stops. Output, in --out/<session>/:
   log.csv          one row per frame: t, chunk, index, the 7 controls
   (--legacy) training_data-1.npy ...  object array of [img, onehot], readable by 2_balance_data
 """
-import argparse, csv, os, threading, time, datetime
+import argparse, csv, os, sys, threading, time, datetime
 import numpy as np
 import cv2
 import win32api
+import win32gui
 from window import find_window, Grabber
 from pad import first_pad, read, FIELDS
 from legacy import to_onehot
@@ -41,6 +42,7 @@ def save(path, legacy, frames, ctrls, ts, onehots):
 
 
 def main():
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # window titles may hold symbols
     ap = argparse.ArgumentParser()
     ap.add_argument("--title", default="Xbox", help="part of the Remote Play window title")
     ap.add_argument("--region", help="l,t,r,b in screen pixels instead of --title")
@@ -49,18 +51,20 @@ def main():
     ap.add_argument("--chunk", type=int, default=500)
     ap.add_argument("--out", default="training_data")
     ap.add_argument("--legacy", action="store_true")
+    ap.add_argument("--capture", default="mss", choices=["mss", "dxcam"])
     a = ap.parse_args()
 
     if a.region:
-        region, title = tuple(int(v) for v in a.region.split(",")), "region"
+        region, title, hwnd = tuple(int(v) for v in a.region.split(",")), "region", None
     else:
-        title, region = find_window(a.title)
+        title, region, hwnd = find_window(a.title)
     W, H = (160, 120) if a.legacy else map(int, a.size.split("x"))
-    grab, pad = Grabber(region), first_pad()
+    grab, pad = Grabber(region, a.capture), first_pad()
     session = os.path.join(a.out, datetime.datetime.now().strftime("xbox_%Y-%m-%d_%H%M%S"))
     os.makedirs(session, exist_ok=True)
     print(f"window '{title}' {region}, capture {grab.kind}, pad {pad}, -> {session}")
-    print("F9 pause/resume, F10 stop. Starting in 3 s.")
+    print("F9 pause/resume, F10 stop. Recording pauses by itself while the game window"
+          " is not in front. Starting in 3 s.")
     time.sleep(3)
 
     log = open(os.path.join(session, "log.csv"), "w", newline="")
@@ -68,6 +72,7 @@ def main():
     w.writerow(["t", "chunk", "index"] + FIELDS)
     frames, ctrls, ts, hots, n, paused = [], [], [], [], 1, False
     period, nxt, t0, count = 1 / a.fps, time.perf_counter(), time.perf_counter(), 0
+    away = False
     pressed(VK_F9), pressed(VK_F10)
     while True:
         if pressed(VK_F10):
@@ -75,7 +80,10 @@ def main():
         if pressed(VK_F9):
             paused = not paused
             print("paused" if paused else "recording")
-        if not paused:
+        if hwnd is not None and (win32gui.GetForegroundWindow() != hwnd) != away:
+            away = not away
+            print("game window not in front: paused" if away else "game window back: recording")
+        if not paused and not away:
             f = grab.grab()
             c = read(pad)
             if f is not None:
