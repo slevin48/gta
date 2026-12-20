@@ -83,8 +83,8 @@ unplug the real controller: Remote Play may listen only to the first pad.
 ![UI settings, minimap](../img/slides/slide10_1.png)
 *Minimap set to Dynamic, with the GPS route on. The minimap is one of the few on-screen sources of position.*
 
-![Gameplay settings](../img/slides/slide07_1.png)
-*Gameplay: Auto Drive is Restricted. Simplified Mini Games, Accessible Combat and Reduced Vehicle Damage are off.*
+![Gameplay settings, Auto Drive](../img/slides/slide07_1.png)
+*Gameplay: Auto Drive is set to Restricted (only available in safe scenarios). It drives to the set destination and works only in the cinematic camera, so it is a possible source of driving examples (see #5).*
 
 ## Notes
 
