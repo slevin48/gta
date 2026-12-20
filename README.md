@@ -19,10 +19,12 @@ The goal of this project is to develop a self-driving car in Grand Theft Auto V 
 
 ### Record display
 
-The first challenge is to record the display to replay it for further analysis (like a simple car detection here):
+The first challenge is to record the display to replay it for further analysis: see [xbox_remote](xbox_remote).
 
-![gta-car-detection](img/gta-videoPlayer-full-view.gif)
+![start-button pause test](img/start_pause_test.jpg)
 
+*Four frames from the "start-button pause test" session (2026-12-20): 491 frames at 320x180, 14.9 fps,
+33 s of driving in 3 segments, because recording paused each time Start opened GTA's pause menu.*
 
 
 ### Record controller
