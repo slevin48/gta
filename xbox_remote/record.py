@@ -8,7 +8,9 @@ reads the controller, so each frame gets the steering/throttle/brake you were ap
   python record.py --title "Cloud Gaming" --fps 30 --size 320x180
   python record.py --legacy                # old format: 160x120 gray + 9-class one-hot
 
-F9 pauses/resumes, F10 stops. Output, in --out/<session>/:
+F9 pauses/resumes, F10 stops. Recording also pauses while the game window is not in
+front, and when Start is pressed on the pad (GTA's pause menu) until Start or F9.
+Output, in --out/<session>/:
   chunk-0001.npz   frames (N,H,W,3) uint8 BGR, controls (N,7) float32 [lx ly rx ry lt rt buttons],
                    t (N,), segment (N,) int: +1 after every pause, so frames of different
                    segments are not consecutive even when they sit next to each other
@@ -22,10 +24,11 @@ import cv2
 import win32api
 import win32gui
 from window import find_window, Grabber
-from pad import first_pad, read, FIELDS
+from pad import first_pad, read, FIELDS, BUTTONS
 from legacy import to_onehot
 
 VK_F9, VK_F10 = 0x78, 0x79
+START = 1 << BUTTONS.index("START")
 
 
 def pressed(vk):
@@ -85,7 +88,7 @@ def main():
             json.dump(meta, fh, indent=2, ensure_ascii=False)
     write_meta()
     print("F9 pause/resume, F10 stop. Recording pauses by itself while the game window"
-          " is not in front. Starting in 3 s.")
+          " is not in front, and while GTA's menu is open (Start). Starting in 3 s.")
     time.sleep(3)
 
     log = open(os.path.join(session, "log.csv"), "w", newline="")
@@ -94,18 +97,37 @@ def main():
     frames, ctrls, ts, segs, hots, n, paused = [], [], [], [], [], 1, False
     period, nxt, count = 1 / a.fps, time.perf_counter(), 0
     away, seg, was_on = False, 0, False
+    menu, start_was, resume_at = False, False, None   # Start opens GTA's pause menu: skip it
     active, last = 0.0, time.perf_counter()   # time spent recording, for the fps readout
     pressed(VK_F9), pressed(VK_F10)
     while True:
         if pressed(VK_F10):
             break
+        c = read(pad)
+        start = bool(int(c["buttons"]) & START)
+        if start and not start_was:
+            if not menu:
+                menu, resume_at = True, None
+                print("Start pressed: paused for the game menu (Start again or F9 to resume)")
+            else:
+                resume_at = float("inf")     # set when Start is released
+        if menu and resume_at == float("inf") and not start:
+            resume_at = time.perf_counter() + 0.5   # let the menu fade out
+        if menu and resume_at is not None and time.perf_counter() >= resume_at:
+            menu = False
+            print("menu closed: recording")
+        start_was = start
         if pressed(VK_F9):
-            paused = not paused
-            print("paused" if paused else "recording")
+            if menu:                     # menu closed with B: F9 resumes
+                menu = False
+                print("recording")
+            else:
+                paused = not paused
+                print("paused" if paused else "recording")
         if hwnd is not None and (top(win32gui.GetForegroundWindow()) != top(hwnd)) != away:
             away = not away
             print("game window not in front: paused" if away else "game window back: recording")
-        on = not paused and not away
+        on = not paused and not away and not menu
         now = time.perf_counter()
         if was_on:
             active += now - last
@@ -115,7 +137,6 @@ def main():
         was_on = on
         if on:
             f = grab.grab()
-            c = read(pad)
             if f is not None:
                 img = cv2.resize(f, (W, H), interpolation=cv2.INTER_AREA)
                 if a.legacy:

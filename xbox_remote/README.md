@@ -29,7 +29,8 @@ python record.py --legacy        # 160x120 gray + 9-class ZQSD one-hot, like 1_c
 ```
 
 F9 pauses and resumes, F10 stops. Recording also pauses by itself whenever the Remote Play
-window is not in front (alt-tab, terminal), so the frames are always the game. If the full-screen
+window is not in front (alt-tab, terminal), and when you press Start on the pad, so GTA's pause
+menu is not recorded: press Start again to resume, or F9 if you closed the menu with B. If the full-screen
 Xbox app is not found by title, the recorder waits for you to click into it. Capture uses mss
 (about 15 fps at 1920x1080, more in a smaller window); `--capture dxcam` is faster but hung on
 startup on our PC. Each session goes into `training_data/xbox_<date>/`:
