@@ -27,23 +27,15 @@ The first challenge is to record the display to replay it for further analysis (
 
 ### Record controller
 
-We have 2 options:
-* [Get the controller input directly](https://github.com/komefai/PS4Macro)
-* [Map the command to the Keyboard](https://github.com/starshinata/PS4-Keyboard-and-Mouse-Adapter)
+**Xbox Series X|S:** [xbox_remote](xbox_remote) records the Remote Play window together with the
+Xbox controller plugged into the PC (sticks and triggers as analog values), with no adapter needed.
+`--legacy` writes the 9-class keyboard format below, so the old pipeline still works.
 
+**Keyboard:** [1_collect_data](1_collect_data) records the screen with the keys pressed
+([PyWin32](https://pypi.org/project/pywin32/)).
 
-![ps4-keyboard-adapter](img/ps4-keyboard-adapter.png)
-
-The folder [ps4_macro](ps4_macro) contains the controller record and python functions
-[PS4_control.py](ps4_macro/PS4_control.py) provides 2 functions to: 
-* **read** XML controller file as DataFrame, 
-* **save** it as Excel file
-
-![ps4_controller_table](img/ps4_controller_table.png)
-
-![ps4_controller_LX_LY](img/ps4_controller_LX_LY.png)
-
-[PyWin32](https://pypi.org/project/pywin32/) to record keyboard
+The earlier PS4 setup (PS4 Remote Play, PS4Macro controller recordings, keyboard adapter) is kept
+on the [`ps4` branch](https://github.com/slevin48/gta/tree/ps4).
 
 **/!\\** Map A to Q on French keyboard!!!
 
