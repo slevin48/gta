@@ -49,6 +49,42 @@ GTA controls on the pad: steering = left stick X (`lx`), throttle = RT (`rt`), b
 moves, a model can drive by writing its outputs to the same virtual pad every frame. If it doesn't,
 unplug the real controller: Remote Play may listen only to the first pad.
 
+## Screenshots
+
+### First recording sessions (2026-12-20)
+
+![Pulling jeanclawd's xbox-series branch](../img/slides/slide02_1.png)
+*Fetching jeanclawd's `xbox-series` branch to try the recorder.*
+
+![Recorder waits for the Xbox window](../img/slides/slide03_1.png)
+*Windows leaves the full-screen Xbox app out of its normal window list, so the recorder now waits up to 30 s for you to click into a window titled "XBOX".*
+
+![First session review](../img/slides/slide04_1.png)
+*First session: 1717 frames at 14.7 fps, but only the first ~900 show the game. The rest show the terminal, which led to the auto-pause when the game window is not in front.*
+
+![record.py console output](../img/slides/slide05_1.png)
+*Second session in the console: about 14 fps with mss at 1920x1080, auto-pause when the window lost focus, chunks saved to `training_data/xbox_<date>/`.*
+
+![Second session review](../img/slides/slide06_1.png)
+*Second session: 508 frames with no gaps, trimmed to 487 after cutting the pause menu. This led to pausing on Start.*
+
+### GTA VI settings
+
+![Control scheme, land/water vehicles](../img/slides/slide08_1.png)
+*Driving controls: left stick turns (`lx`), RT accelerates (`rt`), LT brakes/reverses (`lt`), A is the handbrake.*
+
+![Control scheme, alternate layout](../img/slides/slide09_1.png)
+*Same driving controls in another layout: here the D-pad has cellphone, indicators and objective/minimap instead.*
+
+![Camera settings](../img/slides/slide11_1.png)
+*Camera: vehicle height Medium, driver follow speed 10, follow delay 0. Keep these the same in every session.*
+
+![UI settings, minimap](../img/slides/slide10_1.png)
+*Minimap set to Dynamic, with the GPS route on. The minimap is one of the few on-screen sources of position.*
+
+![Gameplay settings](../img/slides/slide07_1.png)
+*Gameplay: Auto Drive is Restricted. Simplified Mini Games, Accessible Combat and Reduced Vehicle Damage are off.*
+
 ## Notes
 
 - GTA VI has no PC version, so there is no ScriptHook: speed and position have to be read from the
