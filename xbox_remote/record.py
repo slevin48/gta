@@ -29,6 +29,7 @@ from legacy import to_onehot
 
 VK_F9, VK_F10 = 0x78, 0x79
 START = 1 << BUTTONS.index("START")
+SETTLE = 1.0   # seconds skipped after each resume (seen in a real session: 0.8 s of menu fade)
 
 
 def pressed(vk):
@@ -97,7 +98,8 @@ def main():
     frames, ctrls, ts, segs, hots, n, paused = [], [], [], [], [], 1, False
     period, nxt, count = 1 / a.fps, time.perf_counter(), 0
     away, seg, was_on = False, 0, False
-    menu, start_was, resume_at = False, False, None   # Start opens GTA's pause menu: skip it
+    menu, start_was, closing = False, False, False   # Start opens GTA's pause menu: skip it
+    want_was, settle_until = False, 0.0
     active, last = 0.0, time.perf_counter()   # time spent recording, for the fps readout
     pressed(VK_F9), pressed(VK_F10)
     while True:
@@ -107,13 +109,11 @@ def main():
         start = bool(int(c["buttons"]) & START)
         if start and not start_was:
             if not menu:
-                menu, resume_at = True, None
+                menu, closing = True, False
                 print("Start pressed: paused for the game menu (Start again or F9 to resume)")
             else:
-                resume_at = float("inf")     # set when Start is released
-        if menu and resume_at == float("inf") and not start:
-            resume_at = time.perf_counter() + 0.5   # let the menu fade out
-        if menu and resume_at is not None and time.perf_counter() >= resume_at:
+                closing = True               # resume once Start is released
+        if menu and closing and not start:
             menu = False
             print("menu closed: recording")
         start_was = start
@@ -127,8 +127,14 @@ def main():
         if hwnd is not None and (top(win32gui.GetForegroundWindow()) != top(hwnd)) != away:
             away = not away
             print("game window not in front: paused" if away else "game window back: recording")
-        on = not paused and not away and not menu
+        want = not paused and not away and not menu
         now = time.perf_counter()
+        if want and not want_was:
+            # After any resume the screen lags: the menu blur fades out, the Xbox app
+            # repaints and shows its "click to continue" overlay. Skip that second.
+            settle_until = now + SETTLE
+        want_was = want
+        on = want and now >= settle_until
         if was_on:
             active += now - last
         last = now
