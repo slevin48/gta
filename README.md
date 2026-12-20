@@ -2,7 +2,7 @@
 
 **Content:**
 1. [Record data](#data)
-2. [Dataset browsing apps](#apps)
+2. [Dataset browser](#apps)
 3. [Train model](#train)
 
 
@@ -40,20 +40,22 @@ on the [`ps4` branch](https://github.com/slevin48/gta/tree/ps4).
 **/!\\** Map A to Q on French keyboard!!!
 
 
-## 2. <a name="apps"></a>Dataset browsing apps
+## 2. <a name="apps"></a>Dataset browser
 
-### MATLAB desktop App
-![matlab_app](matlab/training_data_images/image_2.png)
+```
+python dataset_browser/app.py
+```
 
-### Streamlit Web App
-![streamlit_app.png](img/streamlit_app.png)
+opens http://localhost:8048 in your web browser, with every session from `xbox_remote/training_data`
+and `training_data` listed by date. Play a session back at its recorded speed or step frame by frame,
+and see the controller (sticks, triggers, buttons) or the ZQSD keys for each frame. The timeline shows
+steering, throttle and brake for the whole session, with pause gaps marked; click or drag it to seek.
+`--data <folder>` browses other folders. It needs only numpy and opencv-python.
+
+![dataset browser](img/dataset_browser.jpg)
 
 
 ## 3. <a name="train"></a>Train model 
-
-### MATLAB Deep Learning toolbox
-
-![matlab_deep_learning](matlab/training_data_images/image_3.png)
 
 ### Tensorflow
 
