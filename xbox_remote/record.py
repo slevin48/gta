@@ -99,13 +99,18 @@ def main():
     period, nxt, count = 1 / a.fps, time.perf_counter(), 0
     away, seg, was_on = False, 0, False
     menu, start_was, closing = False, False, False   # Start opens GTA's pause menu: skip it
-    want_was, settle_until = False, 0.0
+    want_was, settle_until, lost = False, 0.0, False
     active, last = 0.0, time.perf_counter()   # time spent recording, for the fps readout
     pressed(VK_F9), pressed(VK_F10)
     while True:
         if pressed(VK_F10):
             break
         c = read(pad)
+        if (c is None) != lost:
+            lost = c is None
+            print("controller disconnected: paused" if lost else "controller back: recording")
+        if lost:
+            c = {k: 0.0 for k in FIELDS}
         start = bool(int(c["buttons"]) & START)
         if start and not start_was:
             if not menu:
@@ -127,7 +132,7 @@ def main():
         if hwnd is not None and (top(win32gui.GetForegroundWindow()) != top(hwnd)) != away:
             away = not away
             print("game window not in front: paused" if away else "game window back: recording")
-        want = not paused and not away and not menu
+        want = not paused and not away and not menu and not lost
         now = time.perf_counter()
         if want and not want_was:
             # After any resume the screen lags: the menu blur fades out, the Xbox app

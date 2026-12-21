@@ -46,9 +46,38 @@ GTA controls on the pad: steering = left stick X (`lx`), throttle = RT (`rt`), b
 
 ## Drive (next step)
 
-`python pad_test.py`: a virtual pad wiggles the steering and accelerates for a second. If the car
-moves, a model can drive by writing its outputs to the same virtual pad every frame. If it doesn't,
-unplug the real controller: Remote Play may listen only to the first pad.
+A model drives by writing its outputs to a virtual Xbox 360 pad (vgamepad, on the ViGEmBus
+driver) every frame. `pad_test.py` checks that this reaches the game:
+
+```
+python pad_test.py              # 15 s to get ready, presses A x3, then 8 s of steering + throttle
+```
+
+GTA follows only the controller of the signed-in player, so with the real controller on, the virtual
+pad is ignored: it is a second controller nobody uses. During the countdown, turn the real controller
+off (hold its Xbox button). GTA shows "controller disconnected", and the A presses make the virtual
+pad the player's controller. Turn the real controller back on afterwards. Not confirmed yet: whether
+Remote Play in the Xbox app forwards the virtual pad (if not, try xbox.com/play in a browser).
+
+### Test without the console
+
+`fake_console.py` stands in for the console: a window titled "XBOX (simulated)" with a top-down car
+and a map of the path driven. It reads the controllers the way the console does: the first pad to
+press A becomes the player's, and if that pad disconnects, the game stops on "CONTROLLER
+DISCONNECTED" until a pad presses A. `pad_test.py` and `record.py` run against it unchanged.
+
+```
+python fake_console.py --log sim.csv     # Esc closes it; sim.csv: what the car did, per tick
+```
+
+![fake_console.py driven by a virtual pad](../img/fake_console.gif)
+*A virtual pad presses A to take the player slot, then drives: straight, right, left, right, brake.
+Tested this way: with another pad holding the player slot, `pad_test.py`'s pad is ignored (what
+happened in GTA); once that pad disconnects, its A press takes over and the car drives, while
+`record.py` records the frames and the virtual pad's inputs.*
+
+`record.py` pauses when its controller disconnects (turned off, Bluetooth dropped) and resumes
+when it is back; before, it crashed and lost the chunk in progress.
 
 ## Screenshots
 
